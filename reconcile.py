@@ -7,32 +7,38 @@ Rules (from the finance team):
    Rates come from the merchant contract as text, for example "2.9".
 """
 
+from decimal import Decimal, ROUND_HALF_UP
+
 
 def find_unsettled(payments, settlements):
     """Ids of the payments with no matching settlement, in the order of `payments`.
 
+    A settlement matches when it has the same id and the same amount.
     payments and settlements are lists of dicts: {"payment_id": str, "amount_cents": int}.
     """
-    unsettled = []
-    for p in payments:
-        settled = False
-        for s in settlements:
-            if s["payment_id"] == p["payment_id"]:
-                settled = True
-                break
-        if not settled:
-            unsettled.append(p["payment_id"])
-    return unsettled
+    settled = {(s["payment_id"], s["amount_cents"]) for s in settlements}
+    return [
+        p["payment_id"]
+        for p in payments
+        if (p["payment_id"], p["amount_cents"]) not in settled
+    ]
 
 
 def merchant_fee_cents(amount_cents, rate_percent):
     """Fee in whole cents for one payment. rate_percent is text, for example "2.9"."""
-    return round(amount_cents * float(rate_percent) / 100)
+    fee = Decimal(amount_cents) * Decimal(rate_percent) / 100
+    return int(fee.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
 if __name__ == "__main__":
-    payments = [{"payment_id": "p1", "amount_cents": 1000}, {"payment_id": "p2", "amount_cents": 2500},
-                {"payment_id": "p3", "amount_cents": 700}]
-    settlements = [{"payment_id": "p1", "amount_cents": 1000}, {"payment_id": "p2", "amount_cents": 2400}]
+    payments = [
+        {"payment_id": "p1", "amount_cents": 1000},
+        {"payment_id": "p2", "amount_cents": 2500},
+        {"payment_id": "p3", "amount_cents": 700},
+    ]
+    settlements = [
+        {"payment_id": "p1", "amount_cents": 1000},
+        {"payment_id": "p2", "amount_cents": 2400},
+    ]
     print("unsettled:", find_unsettled(payments, settlements))
     print("fee on 250 cents at 1%:", merchant_fee_cents(250, "1"))
